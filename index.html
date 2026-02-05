@@ -1,0 +1,2334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MD文档制作软件</title>
+    
+<!-- 本地引用：Marked.js Markdown解析 -->
+<script src="./static/js/marked/marked.min.js"></script>
+
+<!-- 本地引用：highlight.js 代码高亮（样式+核心） -->
+<link rel="stylesheet" href="./static/css/highlight/github-dark.min.css">
+<script src="./static/js/highlight/highlight.min.js"></script>
+
+<!-- 本地引用：html2pdf.js PDF导出 -->
+<script src="./static/js/html2pdf/html2pdf.bundle.min.js"></script>
+
+<!-- 本地引用：KaTeX 数学公式（样式+核心+自动渲染） -->
+<link rel="stylesheet" href="./static/css/katex/katex.min.css">
+<script src="./static/js/katex/katex.min.js"></script>
+<script src="./static/js/katex/auto-render.min.js"></script>
+
+<!-- 本地引用：Mermaid 图表 -->
+<script src="./static/js/mermaid/mermaid.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #e74c3c;
+            --bg-light: #ffffff;
+            --bg-dark: #1e1e1e;
+            --text-light: #333333;
+            --text-dark: #e0e0e0;
+            --border-color: #dfe6e9;
+            --toolbar-bg: #f8f9fa;
+            --editor-bg: #ffffff;
+            --preview-bg: #ffffff;
+            --code-bg: #f4f4f4;
+            --sidebar-bg: #2c3e50;
+            --sidebar-hover: #34495e;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            color: var(--text-light);
+            background: var(--bg-light);
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        /* 深色主题 */
+        body.dark-theme {
+            --bg-light: #1e1e1e;
+            --bg-dark: #252526;
+            --text-light: #e0e0e0;
+            --text-dark: #333333;
+            --border-color: #3e3e42;
+            --toolbar-bg: #2d2d30;
+            --editor-bg: #1e1e1e;
+            --preview-bg: #252526;
+            --code-bg: #2d2d30;
+        }
+        
+        /* 主容器 */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        /* 菜单栏 */
+        .menu-bar {
+            background: var(--primary-color);
+            color: white;
+            padding: 8px 16px;
+            display: flex;
+            gap: 24px;
+            font-size: 14px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        
+        .menu-item {
+            cursor: pointer;
+            padding: 4px 12px;
+            border-radius: 4px;
+            transition: background 0.2s;
+            position: relative;
+        }
+        
+        .menu-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .menu-dropdown {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            background: white;
+            color: var(--text-light);
+            min-width: 180px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-radius: 4px;
+            margin-top: 4px;
+            overflow: hidden;
+            z-index: 1000;
+        }
+        
+        .menu-item.active .menu-dropdown {
+            display: block;
+        }
+        
+        .dropdown-item {
+            padding: 10px 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        
+        .dropdown-item:hover {
+            background: var(--toolbar-bg);
+        }
+        
+        .shortcut {
+            font-size: 12px;
+            color: #999;
+            margin-left: 24px;
+        }
+        
+        /* 工具栏 */
+        .toolbar {
+            background: var(--toolbar-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 16px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .toolbar-btn {
+            background: white;
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-light);
+        }
+        
+        .toolbar-btn:hover {
+            background: var(--secondary-color);
+            color: white;
+            border-color: var(--secondary-color);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .toolbar-btn:active {
+            transform: translateY(0);
+        }
+        
+        .toolbar-separator {
+            width: 1px;
+            height: 24px;
+            background: var(--border-color);
+            margin: 0 4px;
+        }
+        
+        /* 主工作区 */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        /* 侧边栏 */
+        .sidebar {
+            width: 250px;
+            background: var(--sidebar-bg);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            transition: width 0.3s;
+        }
+        
+        .sidebar.collapsed {
+            width: 0;
+            overflow: hidden;
+        }
+        
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            font-weight: 600;
+        }
+        
+        .sidebar-section {
+            padding: 12px;
+        }
+        
+        .sidebar-section-title {
+            font-size: 12px;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .file-item {
+            padding: 8px 12px;
+            margin: 4px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .file-item:hover {
+            background: var(--sidebar-hover);
+        }
+        
+        .file-item.active {
+            background: var(--secondary-color);
+        }
+        
+        .file-icon {
+            width: 16px;
+            height: 16px;
+        }
+        
+        /* 编辑器区域 */
+        .editor-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        
+        .editor-pane, .preview-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .pane-header {
+            background: var(--toolbar-bg);
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .editor-textarea {
+            flex: 1;
+            padding: 20px;
+            background: var(--editor-bg);
+            color: var(--text-light);
+            border: none;
+            outline: none;
+            resize: none;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow-y: auto;
+        }
+        
+        .preview-content {
+            flex: 1;
+            padding: 20px;
+            background: var(--preview-bg);
+            overflow-y: auto;
+            color: var(--text-light);
+        }
+        
+        /* Preview样式 */
+        .preview-content h1 {
+            font-size: 2em;
+            margin: 0.67em 0;
+            font-weight: 700;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 0.3em;
+        }
+        
+        .preview-content h2 {
+            font-size: 1.5em;
+            margin: 0.75em 0;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.3em;
+        }
+        
+        .preview-content h3 {
+            font-size: 1.25em;
+            margin: 0.83em 0;
+            font-weight: 600;
+        }
+        
+        .preview-content h4 {
+            font-size: 1em;
+            margin: 1.12em 0;
+            font-weight: 600;
+        }
+        
+        .preview-content h5 {
+            font-size: 0.83em;
+            margin: 1.5em 0;
+            font-weight: 600;
+        }
+        
+        .preview-content h6 {
+            font-size: 0.67em;
+            margin: 2.33em 0;
+            font-weight: 600;
+        }
+        
+        .preview-content p {
+            margin: 1em 0;
+            line-height: 1.7;
+        }
+        
+        .preview-content ul, .preview-content ol {
+            margin: 1em 0;
+            padding-left: 2em;
+        }
+        
+        .preview-content li {
+            margin: 0.5em 0;
+        }
+        
+        .preview-content blockquote {
+            margin: 1em 0;
+            padding: 0.5em 1em;
+            border-left: 4px solid var(--secondary-color);
+            background: rgba(52, 152, 219, 0.05);
+            color: var(--text-light);
+        }
+        
+        .preview-content code {
+            background: var(--code-bg);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        
+        .preview-content pre {
+            background: var(--code-bg);
+            padding: 16px;
+            border-radius: 6px;
+            overflow-x: auto;
+            margin: 1em 0;
+            border: 1px solid var(--border-color);
+        }
+        
+        .preview-content pre code {
+            background: transparent;
+            padding: 0;
+        }
+        
+        .preview-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 1em 0;
+        }
+        
+        .preview-content table th,
+        .preview-content table td {
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            text-align: left;
+        }
+        
+        .preview-content table th {
+            background: var(--toolbar-bg);
+            font-weight: 600;
+        }
+        
+        .preview-content a {
+            color: var(--secondary-color);
+            text-decoration: none;
+        }
+        
+        .preview-content a:hover {
+            text-decoration: underline;
+        }
+        
+        .preview-content img {
+            max-width: 100%;
+            height: auto;
+            margin: 1em 0;
+            border-radius: 4px;
+        }
+        
+        .preview-content hr {
+            border: none;
+            border-top: 2px solid var(--border-color);
+            margin: 2em 0;
+        }
+        
+        /* KaTeX公式样式 */
+        .preview-content .katex {
+            font-size: 1.1em;
+        }
+        
+        .preview-content .katex-display {
+            margin: 1em 0;
+            overflow-x: auto;
+        }
+        
+        /* Mermaid图表样式 */
+        .preview-content .mermaid {
+            text-align: center;
+            margin: 1.5em 0;
+            background: var(--bg-light);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        
+        /* 表格编辑工具栏 */
+        .table-toolbar {
+            display: none;
+            position: absolute;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+        
+        .table-toolbar.active {
+            display: flex;
+            gap: 4px;
+        }
+        
+        .table-toolbar-btn {
+            padding: 4px 8px;
+            border: 1px solid var(--border-color);
+            background: white;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .table-toolbar-btn:hover {
+            background: var(--toolbar-bg);
+        }
+        
+        /* 图片上传区域 */
+        .image-upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 10px 0;
+        }
+        
+        .image-upload-area:hover {
+            border-color: var(--secondary-color);
+            background: rgba(52, 152, 219, 0.05);
+        }
+        
+        .image-upload-area.dragover {
+            border-color: var(--secondary-color);
+            background: rgba(52, 152, 219, 0.1);
+        }
+        
+        .image-preview {
+            max-width: 100%;
+            max-height: 200px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        
+        /* 公式编辑器 */
+        .formula-input {
+            font-family: 'Consolas', 'Monaco', monospace;
+            min-height: 80px;
+        }
+        
+        .formula-preview {
+            padding: 15px;
+            background: var(--code-bg);
+            border-radius: 4px;
+            margin-top: 10px;
+            min-height: 50px;
+            text-align: center;
+        }
+        
+        .formula-examples {
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        
+        .formula-example {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 2px;
+            background: var(--toolbar-bg);
+            border-radius: 3px;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+        }
+        
+        .formula-example:hover {
+            background: var(--secondary-color);
+            color: white;
+        }
+        
+        /* Mermaid编辑器 */
+        .mermaid-input {
+            font-family: 'Consolas', 'Monaco', monospace;
+            min-height: 150px;
+        }
+        
+        .mermaid-preview {
+            padding: 20px;
+            background: var(--bg-light);
+            border-radius: 4px;
+            margin-top: 10px;
+            min-height: 100px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+        
+        .mermaid-examples {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .mermaid-example {
+            padding: 6px 12px;
+            background: var(--toolbar-bg);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .mermaid-example:hover {
+            background: var(--secondary-color);
+            color: white;
+        }
+        
+        /* 增强表格模态框 */
+        .table-config {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 10px 0;
+        }
+        
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        
+        /* 分隔条 */
+        .resizer {
+            width: 4px;
+            background: var(--border-color);
+            cursor: col-resize;
+            transition: background 0.2s;
+        }
+        
+        .resizer:hover {
+            background: var(--secondary-color);
+        }
+        
+        /* 状态栏 */
+        .status-bar {
+            background: var(--toolbar-bg);
+            border-top: 1px solid var(--border-color);
+            padding: 6px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .status-item {
+            margin-right: 16px;
+        }
+        
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: var(--bg-light);
+            padding: 24px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+        
+        .modal-header {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-light);
+        }
+        
+        .modal-body {
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: var(--text-light);
+        }
+        
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+            background: var(--editor-bg);
+            color: var(--text-light);
+        }
+        
+        .form-textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: var(--secondary-color);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+        
+        /* 提示消息 */
+        .toast {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: var(--primary-color);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 2000;
+            animation: slideIn 0.3s ease;
+            display: none;
+        }
+        
+        .toast.show {
+            display: block;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--bg-light);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #bdc3c7;
+            border-radius: 5px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #95a5a6;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                height: 100%;
+                z-index: 50;
+            }
+            
+            .editor-container {
+                flex-direction: column;
+            }
+            
+            .toolbar {
+                overflow-x: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 菜单栏 -->
+        <div class="menu-bar">
+            <div class="menu-item" onclick="toggleMenu(this)">
+                文件
+                <div class="menu-dropdown">
+                    <div class="dropdown-item" onclick="app.newDocument()">
+                        新建 <span class="shortcut">Ctrl+N</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.openDocument()">
+                        打开 <span class="shortcut">Ctrl+O</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.saveDocument()">
+                        保存 <span class="shortcut">Ctrl+S</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.showExportModal()">
+                        导出 <span class="shortcut">Ctrl+E</span>
+                    </div>
+                </div>
+            </div>
+            <div class="menu-item" onclick="toggleMenu(this)">
+                编辑
+                <div class="menu-dropdown">
+                    <div class="dropdown-item" onclick="document.execCommand('undo')">
+                        撤销 <span class="shortcut">Ctrl+Z</span>
+                    </div>
+                    <div class="dropdown-item" onclick="document.execCommand('redo')">
+                        重做 <span class="shortcut">Ctrl+Y</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.showFindReplace()">
+                        查找替换 <span class="shortcut">Ctrl+F</span>
+                    </div>
+                </div>
+            </div>
+            <div class="menu-item" onclick="toggleMenu(this)">
+                格式
+                <div class="menu-dropdown">
+                    <div class="dropdown-item" onclick="app.insertFormat('bold')">
+                        加粗 <span class="shortcut">Ctrl+B</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.insertFormat('italic')">
+                        斜体 <span class="shortcut">Ctrl+I</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.insertFormat('code')">
+                        代码
+                    </div>
+                    <div class="dropdown-item" onclick="app.insertFormat('link')">
+                        链接 <span class="shortcut">Ctrl+K</span>
+                    </div>
+                </div>
+            </div>
+            <div class="menu-item" onclick="toggleMenu(this)">
+                视图
+                <div class="menu-dropdown">
+                    <div class="dropdown-item" onclick="app.toggleViewMode('edit')">
+                        纯编辑模式
+                    </div>
+                    <div class="dropdown-item" onclick="app.toggleViewMode('preview')">
+                        纯预览模式
+                    </div>
+                    <div class="dropdown-item" onclick="app.toggleViewMode('split')">
+                        分屏模式
+                    </div>
+                    <div class="dropdown-item" onclick="app.toggleSidebar()">
+                        切换侧边栏
+                    </div>
+                    <div class="dropdown-item" onclick="app.toggleTheme()">
+                        切换主题
+                    </div>
+                </div>
+            </div>
+            <div class="menu-item" onclick="toggleMenu(this)">
+                工具
+                <div class="menu-dropdown">
+                    <div class="dropdown-item" onclick="app.showTableModal()">
+                        插入表格
+                    </div>
+                    <div class="dropdown-item" onclick="app.insertFormat('image')">
+                        插入图片 <span class="shortcut">Ctrl+P</span>
+                    </div>
+                    <div class="dropdown-item" onclick="app.showImageUploadModal()">
+                        上传本地图片
+                    </div>
+                    <div class="dropdown-item" onclick="app.showFormulaModal()">
+                        插入公式
+                    </div>
+                    <div class="dropdown-item" onclick="app.showMermaidModal()">
+                        插入图表
+                    </div>
+                    <div class="dropdown-item" onclick="app.showSettings()">
+                        设置
+                    </div>
+                </div>
+            </div>
+            <div class="menu-item" onclick="toggleMenu(this)">
+                帮助
+                <div class="menu-dropdown">
+                    <div class="dropdown-item" onclick="app.showHelp()">
+                        使用帮助
+                    </div>
+                    <div class="dropdown-item" onclick="app.showAbout()">
+                        关于
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 工具栏 -->
+        <div class="toolbar">
+            <button class="toolbar-btn" onclick="app.newDocument()" title="新建文档 (Ctrl+N)">
+                📄 新建
+            </button>
+            <button class="toolbar-btn" onclick="app.openDocument()" title="打开文档 (Ctrl+O)">
+                📂 打开
+            </button>
+            <button class="toolbar-btn" onclick="app.saveDocument()" title="保存文档 (Ctrl+S)">
+                💾 保存
+            </button>
+            <div class="toolbar-separator"></div>
+            
+            <button class="toolbar-btn" onclick="app.insertFormat('h1')" title="标题1">
+                H1
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('h2')" title="标题2">
+                H2
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('h3')" title="标题3">
+                H3
+            </button>
+            <div class="toolbar-separator"></div>
+            
+            <button class="toolbar-btn" onclick="app.insertFormat('bold')" title="加粗 (Ctrl+B)">
+                <strong>B</strong>
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('italic')" title="斜体 (Ctrl+I)">
+                <em>I</em>
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('strikethrough')" title="删除线">
+                <s>S</s>
+            </button>
+            <div class="toolbar-separator"></div>
+            
+            <button class="toolbar-btn" onclick="app.insertFormat('ul')" title="无序列表">
+                • 列表
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('ol')" title="有序列表">
+                1. 列表
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('quote')" title="引用">
+                ❝ 引用
+            </button>
+            <div class="toolbar-separator"></div>
+            
+            <button class="toolbar-btn" onclick="app.insertFormat('code')" title="代码">
+                &lt;/&gt; 代码
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('link')" title="链接 (Ctrl+K)">
+                🔗 链接
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('image')" title="图片 (Ctrl+P)">
+                🖼️ 图片
+            </button>
+            <button class="toolbar-btn" onclick="app.showImageUploadModal()" title="上传本地图片">
+                📷 上传
+            </button>
+            <button class="toolbar-btn" onclick="app.showTableModal()" title="表格">
+                📊 表格
+            </button>
+            <button class="toolbar-btn" onclick="app.insertFormat('hr')" title="分隔线">
+                ─ 分隔线
+            </button>
+            <button class="toolbar-btn" onclick="app.showFormulaModal()" title="插入公式">
+                ∑ 公式
+            </button>
+            <button class="toolbar-btn" onclick="app.showMermaidModal()" title="插入图表">
+                📈 图表
+            </button>
+            <div class="toolbar-separator"></div>
+            
+            <button class="toolbar-btn" onclick="app.toggleViewMode('split')" title="切换预览模式 (Ctrl+R)">
+                👁️ 预览
+            </button>
+            <button class="toolbar-btn" onclick="app.showExportModal()" title="导出 (Ctrl+E)">
+                📤 导出
+            </button>
+        </div>
+        
+        <!-- 主工作区 -->
+        <div class="main-content">
+            <!-- 侧边栏 -->
+            <div class="sidebar" id="sidebar">
+                <div class="sidebar-header">
+                    📁 我的文档
+                </div>
+                <div class="sidebar-section">
+                    <div class="sidebar-section-title">最近文档</div>
+                    <div id="recentFiles">
+                        <!-- 最近文档列表 -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 编辑器容器 -->
+            <div class="editor-container">
+                <!-- 编辑器面板 -->
+                <div class="editor-pane" id="editorPane">
+                    <div class="pane-header">
+                        ✏️ 编辑器
+                    </div>
+                    <textarea class="editor-textarea" id="editor" placeholder="在这里开始编写Markdown文档..."></textarea>
+                </div>
+                
+                <!-- 分隔条 -->
+                <div class="resizer" id="resizer"></div>
+                
+                <!-- 预览面板 -->
+                <div class="preview-pane" id="previewPane">
+                    <div class="pane-header">
+                        👁️ 预览
+                    </div>
+                    <div class="preview-content" id="preview"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 状态栏 -->
+        <div class="status-bar">
+            <div>
+                <span class="status-item" id="charCount">字符: 0</span>
+                <span class="status-item" id="wordCount">字数: 0</span>
+                <span class="status-item" id="lineCount">行数: 0</span>
+            </div>
+            <div>
+                <span class="status-item" id="fileName">未命名文档.md</span>
+                <span class="status-item">v1.0.0</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 导出模态框 -->
+    <div class="modal" id="exportModal">
+        <div class="modal-content">
+            <div class="modal-header">导出文档</div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">导出格式</label>
+                    <select class="form-select" id="exportFormat">
+                        <option value="md">Markdown (.md)</option>
+                        <option value="html">HTML (.html)</option>
+                        <option value="pdf">PDF (.pdf)</option>
+                        <option value="txt">纯文本 (.txt)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">文件名</label>
+                    <input type="text" class="form-input" id="exportFileName" value="document">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('exportModal')">取消</button>
+                <button class="btn btn-primary" onclick="app.exportDocument()">导出</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 插入表格模态框 -->
+    <div class="modal" id="tableModal">
+        <div class="modal-content">
+            <div class="modal-header">插入表格</div>
+            <div class="modal-body">
+                <div class="table-config">
+                    <div class="form-group">
+                        <label class="form-label">行数</label>
+                        <input type="number" class="form-input" id="tableRows" value="3" min="1" max="20">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">列数</label>
+                        <input type="number" class="form-input" id="tableCols" value="3" min="1" max="10">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">对齐方式</label>
+                    <select class="form-select" id="tableAlign">
+                        <option value="left">左对齐</option>
+                        <option value="center">居中对齐</option>
+                        <option value="right">右对齐</option>
+                    </select>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="tableHeader" checked>
+                    <label for="tableHeader">包含表头</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="tableBorder" checked>
+                    <label for="tableBorder">显示边框</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('tableModal')">取消</button>
+                <button class="btn btn-primary" onclick="app.insertTable()">插入</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 查找替换模态框 -->
+    <div class="modal" id="findReplaceModal">
+        <div class="modal-content">
+            <div class="modal-header">查找与替换</div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">查找</label>
+                    <input type="text" class="form-input" id="findText" placeholder="输入要查找的文本">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">替换为</label>
+                    <input type="text" class="form-input" id="replaceText" placeholder="输入替换文本">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('findReplaceModal')">取消</button>
+                <button class="btn btn-primary" onclick="app.replaceAll()">全部替换</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 设置模态框 -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <div class="modal-header">设置</div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">主题</label>
+                    <select class="form-select" id="themeSelect" onchange="app.changeTheme(this.value)">
+                        <option value="light">浅色主题</option>
+                        <option value="dark">深色主题</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">编辑器字体大小</label>
+                    <select class="form-select" id="fontSizeSelect" onchange="app.changeFontSize(this.value)">
+                        <option value="12">12px</option>
+                        <option value="14" selected>14px</option>
+                        <option value="16">16px</option>
+                        <option value="18">18px</option>
+                        <option value="20">20px</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">自动保存间隔(秒)</label>
+                    <input type="number" class="form-input" id="autoSaveInterval" value="30" min="10" max="300">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('settingsModal')">取消</button>
+                <button class="btn btn-primary" onclick="app.saveSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 图片上传模态框 -->
+    <div class="modal" id="imageUploadModal">
+        <div class="modal-content">
+            <div class="modal-header">上传本地图片</div>
+            <div class="modal-body">
+                <div class="image-upload-area" id="imageUploadArea">
+                    <div>
+                        <p style="font-size: 48px; margin: 0;">📁</p>
+                        <p style="margin: 10px 0;">点击选择图片或拖拽图片到此处</p>
+                        <p style="font-size: 12px; color: #999;">支持 JPG、PNG、GIF 格式</p>
+                    </div>
+                    <input type="file" id="imageFileInput" accept="image/*" style="display: none;">
+                </div>
+                <div id="imagePreviewContainer" style="display: none;">
+                    <img id="imagePreview" class="image-preview">
+                    <div class="form-group">
+                        <label class="form-label">图片描述 (Alt文本)</label>
+                        <input type="text" class="form-input" id="imageAlt" placeholder="输入图片描述">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('imageUploadModal')">取消</button>
+                <button class="btn btn-primary" id="insertImageBtn" onclick="app.insertUploadedImage()" disabled>插入</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 公式编辑模态框 -->
+    <div class="modal" id="formulaModal">
+        <div class="modal-content" style="max-width: 700px;">
+            <div class="modal-header">插入数学公式 (LaTeX)</div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">公式类型</label>
+                    <select class="form-select" id="formulaType">
+                        <option value="inline">行内公式 ($ ... $)</option>
+                        <option value="block">块级公式 ($$ ... $$)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">LaTeX 公式</label>
+                    <textarea class="form-textarea formula-input" id="formulaInput" placeholder="例如: x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">预览</label>
+                    <div class="formula-preview" id="formulaPreview">公式预览将在此显示</div>
+                </div>
+                <div class="formula-examples">
+                    <strong>常用公式模板:</strong><br>
+                    <span class="formula-example" onclick="app.insertFormulaExample('x^2 + y^2 = r^2')">圆的方程</span>
+                    <span class="formula-example" onclick="app.insertFormulaExample('\\\\frac{-b \\\\pm \\\\sqrt{b^2-4ac}}{2a}')">求根公式</span>
+                    <span class="formula-example" onclick="app.insertFormulaExample('\\\\sum_{i=1}^{n} i = \\\\frac{n(n+1)}{2}')">求和公式</span>
+                    <span class="formula-example" onclick="app.insertFormulaExample('\\\\int_{a}^{b} f(x)dx')">积分</span>
+                    <span class="formula-example" onclick="app.insertFormulaExample('\\\\lim_{x \\\\to \\\\infty} f(x)')">极限</span>
+                    <span class="formula-example" onclick="app.insertFormulaExample('\\\\begin{pmatrix} a & b \\\\\\\\ c & d \\\\end{pmatrix}')">矩阵</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('formulaModal')">取消</button>
+                <button class="btn btn-primary" onclick="app.insertFormula()">插入</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Mermaid图表模态框 -->
+    <div class="modal" id="mermaidModal">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">插入Mermaid图表</div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">图表类型</label>
+                    <div class="mermaid-examples">
+                        <span class="mermaid-example" onclick="app.loadMermaidExample('flowchart')">流程图</span>
+                        <span class="mermaid-example" onclick="app.loadMermaidExample('sequence')">时序图</span>
+                        <span class="mermaid-example" onclick="app.loadMermaidExample('gantt')">甘特图</span>
+                        <span class="mermaid-example" onclick="app.loadMermaidExample('pie')">饼图</span>
+                        <span class="mermaid-example" onclick="app.loadMermaidExample('class')">类图</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mermaid 代码</label>
+                    <textarea class="form-textarea mermaid-input" id="mermaidInput" placeholder="在此输入Mermaid代码..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">预览</label>
+                    <div class="mermaid-preview" id="mermaidPreview">图表预览将在此显示</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="app.closeModal('mermaidModal')">取消</button>
+                <button class="btn btn-primary" onclick="app.insertMermaid()">插入</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 提示消息 -->
+    <div class="toast" id="toast"></div>
+    
+    <script>
+    // 切换菜单显示/隐藏
+function toggleMenu(menuItem) {
+    // 关闭其他所有菜单
+    document.querySelectorAll('.menu-item').forEach(item => {
+        if (item !== menuItem) {
+            item.classList.remove('active');
+        }
+    });
+    // 切换当前菜单的 active 类
+    menuItem.classList.toggle('active');
+}
+
+// 点击页面其他区域关闭所有菜单
+document.addEventListener('click', function(e) {
+    const menuItems = document.querySelectorAll('.menu-item');
+    if (!e.target.closest('.menu-item')) {
+        menuItems.forEach(item => item.classList.remove('active'));
+    }
+});
+
+// 阻止下拉菜单内点击事件冒泡（避免关闭菜单）
+document.querySelectorAll('.menu-dropdown').forEach(dropdown => {
+    dropdown.addEventListener('click', function(e) {
+        e.stopPropagation();
+    });
+});
+        // 初始化Mermaid
+        mermaid.initialize({ 
+            startOnLoad: false,
+            theme: 'default',
+            securityLevel: 'loose'
+        });
+        
+        // 配置marked选项
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    return hljs.highlight(code, { language: lang }).value;
+                }
+                return hljs.highlightAuto(code).value;
+            },
+            breaks: true,
+            gfm: true
+        });
+        
+        // 主应用对象
+        const app = {
+            currentFile: null,
+            currentContent: '',
+            autoSaveInterval: null,
+            viewMode: 'split', // 'edit', 'preview', 'split'
+            
+            init() {
+                this.setupEditor();
+                this.setupKeyboardShortcuts();
+                this.setupResizer();
+                this.loadRecentFiles();
+                this.startAutoSave();
+                this.updatePreview();
+            },
+            
+            setupEditor() {
+                const editor = document.getElementById('editor');
+                editor.addEventListener('input', () => {
+                    this.updatePreview();
+                    this.updateStats();
+                    this.currentContent = editor.value;
+                });
+                
+                // 初始化内容
+                const welcomeContent = `# 欢迎使用MD文档制作软件 v2.0
+
+## 🎉 新功能上线
+
+本次更新带来了四大强力功能:
+
+1. **📷 本地图片上传** - 支持拖拽上传,自动转换为base64
+2. **📊 增强表格编辑** - 支持对齐方式、表头设置
+3. **∑ LaTeX公式** - 完整的数学公式支持
+4. **📈 Mermaid图表** - 流程图、时序图、甘特图等
+
+---
+
+## 快速体验新功能
+
+### 1. 数学公式示例
+
+行内公式: $E = mc^2$
+
+块级公式:
+
+$$
+x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}
+$$
+
+**操作方法**: 点击工具栏 "∑ 公式" 按钮
+
+### 2. Mermaid流程图示例
+
+\`\`\`mermaid
+graph LR
+    A[开始] --> B{判断}
+    B -->|成功| C[执行]
+    B -->|失败| D[结束]
+    C --> D
+\`\`\`
+
+**操作方法**: 点击工具栏 "📈 图表" 按钮
+
+### 3. 增强表格
+
+| 姓名 | 年龄 | 职业 |
+|:---:|:---:|:---:|
+| 张三 | 25 | 工程师 |
+| 李四 | 30 | 设计师 |
+
+**操作方法**: 点击工具栏 "📊 表格" 按钮，可设置对齐方式
+
+### 4. 本地图片上传
+
+**操作方法**: 点击工具栏 "📷 上传" 按钮，拖拽或选择本地图片
+
+---
+
+## 基础功能
+
+### 文本样式
+
+**加粗文本** *斜体文本* ~~删除线~~
+
+### 列表
+
+- 项目1
+- 项目2
+  - 子项目2.1
+  - 子项目2.2
+
+1. 第一项
+2. 第二项
+
+### 引用
+
+> 这是一段引用文本
+> 可以包含多行内容
+
+### 代码
+
+行内代码: \`console.log('Hello')\`
+
+代码块:
+\`\`\`javascript
+function greet(name) {
+    return \`Hello, \${name}!\`;
+}
+console.log(greet('World'));
+\`\`\`
+
+### 链接
+
+[访问GitHub](https://github.com)
+
+---
+
+## 快捷键提示
+
+- **Ctrl+S** - 保存文档
+- **Ctrl+B** - 加粗
+- **Ctrl+I** - 斜体
+- **Ctrl+K** - 插入链接
+- **Ctrl+P** - 插入图片
+- **Ctrl+E** - 导出文档
+
+开始创作您的文档吧! 🚀
+`;
+                editor.value = welcomeContent;
+                this.currentContent = welcomeContent;
+                this.updatePreview();
+                this.updateStats();
+            },
+            
+            updatePreview() {
+                const editor = document.getElementById('editor');
+                const preview = document.getElementById('preview');
+                let content = editor.value;
+                
+                // 处理Mermaid图表
+                const mermaidBlocks = [];
+                content = content.replace(/```mermaid\n([\s\S]*?)```/g, (match, code) => {
+                    const id = 'mermaid-' + Math.random().toString(36).substr(2, 9);
+                    mermaidBlocks.push({ id, code: code.trim() });
+                    return `<div class="mermaid" id="${id}"></div>`;
+                });
+                
+                // 转换Markdown为HTML
+                const html = marked.parse(content);
+                preview.innerHTML = html;
+                
+                // 渲染代码高亮
+                preview.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
+                
+                // 渲染KaTeX公式
+                try {
+                    renderMathInElement(preview, {
+                        delimiters: [
+                            {left: '$$', right: '$$', display: true},
+                            {left: '$', right: '$', display: false}
+                        ],
+                        throwOnError: false
+                    });
+                } catch (e) {
+                    console.warn('KaTeX rendering error:', e);
+                }
+                
+                // 渲染Mermaid图表
+                mermaidBlocks.forEach(async ({ id, code }) => {
+                    const element = document.getElementById(id);
+                    if (element) {
+                        try {
+                            const { svg } = await mermaid.render('graph-' + id, code);
+                            element.innerHTML = svg;
+                        } catch (e) {
+                            element.innerHTML = `<pre style="color: red; text-align: left;">Mermaid渲染错误:\n${e.message}</pre>`;
+                        }
+                    }
+                });
+            },
+            
+            updateStats() {
+                const editor = document.getElementById('editor');
+                const content = editor.value;
+                
+                document.getElementById('charCount').textContent = `字符: ${content.length}`;
+                document.getElementById('wordCount').textContent = `字数: ${content.trim().split(/\s+/).length}`;
+                document.getElementById('lineCount').textContent = `行数: ${content.split('\n').length}`;
+            },
+            
+            setupKeyboardShortcuts() {
+                document.addEventListener('keydown', (e) => {
+                    // Ctrl+N: 新建
+                    if (e.ctrlKey && e.key === 'n') {
+                        e.preventDefault();
+                        this.newDocument();
+                    }
+                    // Ctrl+S: 保存
+                    else if (e.ctrlKey && e.key === 's') {
+                        e.preventDefault();
+                        this.saveDocument();
+                    }
+                    // Ctrl+O: 打开
+                    else if (e.ctrlKey && e.key === 'o') {
+                        e.preventDefault();
+                        this.openDocument();
+                    }
+                    // Ctrl+E: 导出
+                    else if (e.ctrlKey && e.key === 'e') {
+                        e.preventDefault();
+                        this.showExportModal();
+                    }
+                    // Ctrl+B: 加粗
+                    else if (e.ctrlKey && e.key === 'b') {
+                        e.preventDefault();
+                        this.insertFormat('bold');
+                    }
+                    // Ctrl+I: 斜体
+                    else if (e.ctrlKey && e.key === 'i') {
+                        e.preventDefault();
+                        this.insertFormat('italic');
+                    }
+                    // Ctrl+K: 链接
+                    else if (e.ctrlKey && e.key === 'k') {
+                        e.preventDefault();
+                        this.insertFormat('link');
+                    }
+                    // Ctrl+P: 图片
+                    else if (e.ctrlKey && e.key === 'p') {
+                        e.preventDefault();
+                        this.insertFormat('image');
+                    }
+                    // Ctrl+F: 查找替换
+                    else if (e.ctrlKey && e.key === 'f') {
+                        e.preventDefault();
+                        this.showFindReplace();
+                    }
+                    // Ctrl+R: 切换预览
+                    else if (e.ctrlKey && e.key === 'r') {
+                        e.preventDefault();
+                        this.toggleViewMode(this.viewMode === 'split' ? 'edit' : 'split');
+                    }
+                });
+            },
+            
+            setupResizer() {
+                const resizer = document.getElementById('resizer');
+                const editorPane = document.getElementById('editorPane');
+                const previewPane = document.getElementById('previewPane');
+                
+                let isResizing = false;
+                
+                resizer.addEventListener('mousedown', (e) => {
+                    isResizing = true;
+                    document.body.style.cursor = 'col-resize';
+                });
+                
+                document.addEventListener('mousemove', (e) => {
+                    if (!isResizing) return;
+                    
+                    const container = document.querySelector('.editor-container');
+                    const containerRect = container.getBoundingClientRect();
+                    const percentage = ((e.clientX - containerRect.left) / containerRect.width) * 100;
+                    
+                    if (percentage > 20 && percentage < 80) {
+                        editorPane.style.flex = `0 0 ${percentage}%`;
+                        previewPane.style.flex = `0 0 ${100 - percentage}%`;
+                    }
+                });
+                
+                document.addEventListener('mouseup', () => {
+                    isResizing = false;
+                    document.body.style.cursor = 'default';
+                });
+            },
+            
+            insertFormat(format) {
+                const editor = document.getElementById('editor');
+                const start = editor.selectionStart;
+                const end = editor.selectionEnd;
+                const selectedText = editor.value.substring(start, end);
+                let replacement = '';
+                
+                switch(format) {
+                    case 'h1':
+                        replacement = `# ${selectedText || '标题1'}`;
+                        break;
+                    case 'h2':
+                        replacement = `## ${selectedText || '标题2'}`;
+                        break;
+                    case 'h3':
+                        replacement = `### ${selectedText || '标题3'}`;
+                        break;
+                    case 'bold':
+                        replacement = `**${selectedText || '粗体文本'}**`;
+                        break;
+                    case 'italic':
+                        replacement = `*${selectedText || '斜体文本'}*`;
+                        break;
+                    case 'strikethrough':
+                        replacement = `~~${selectedText || '删除线文本'}~~`;
+                        break;
+                    case 'code':
+                        if (selectedText.includes('\n')) {
+                            replacement = `\`\`\`\n${selectedText || '代码'}\n\`\`\``;
+                        } else {
+                            replacement = `\`${selectedText || '代码'}\``;
+                        }
+                        break;
+                    case 'ul':
+                        replacement = `- ${selectedText || '列表项'}`;
+                        break;
+                    case 'ol':
+                        replacement = `1. ${selectedText || '列表项'}`;
+                        break;
+                    case 'quote':
+                        replacement = `> ${selectedText || '引用文本'}`;
+                        break;
+                    case 'link':
+                        const linkText = selectedText || '链接文本';
+                        replacement = `[${linkText}](https://example.com)`;
+                        break;
+                    case 'image':
+                        const altText = selectedText || '图片描述';
+                        replacement = `![${altText}](https://via.placeholder.com/400x300)`;
+                        break;
+                    case 'hr':
+                        replacement = '\n---\n';
+                        break;
+                }
+                
+                editor.value = editor.value.substring(0, start) + replacement + editor.value.substring(end);
+                editor.focus();
+                editor.selectionStart = editor.selectionEnd = start + replacement.length;
+                
+                this.updatePreview();
+                this.updateStats();
+            },
+            
+            showTableModal() {
+                document.getElementById('tableModal').classList.add('active');
+            },
+            
+            insertTable() {
+                const rows = parseInt(document.getElementById('tableRows').value);
+                const cols = parseInt(document.getElementById('tableCols').value);
+                const align = document.getElementById('tableAlign').value;
+                const hasHeader = document.getElementById('tableHeader').checked;
+                
+                let table = '\n';
+                
+                // 表头
+                if (hasHeader) {
+                    table += '|';
+                    for (let i = 0; i < cols; i++) {
+                        table += ` 列${i + 1} |`;
+                    }
+                    table += '\n';
+                }
+                
+                // 分隔符（带对齐）
+                table += '|';
+                for (let i = 0; i < cols; i++) {
+                    if (align === 'center') {
+                        table += ':---:|';
+                    } else if (align === 'right') {
+                        table += ' ---:|';
+                    } else {
+                        table += ' --- |';
+                    }
+                }
+                table += '\n';
+                
+                // 数据行
+                const dataRows = hasHeader ? rows - 1 : rows;
+                for (let i = 0; i < dataRows; i++) {
+                    table += '|';
+                    for (let j = 0; j < cols; j++) {
+                        table += ' 数据 |';
+                    }
+                    table += '\n';
+                }
+                
+                const editor = document.getElementById('editor');
+                const start = editor.selectionStart;
+                editor.value = editor.value.substring(0, start) + table + editor.value.substring(start);
+                
+                this.closeModal('tableModal');
+                this.updatePreview();
+                this.updateStats();
+                this.showToast('表格已插入');
+            },
+            
+            showExportModal() {
+                document.getElementById('exportModal').classList.add('active');
+            },
+            
+            exportDocument() {
+                const format = document.getElementById('exportFormat').value;
+                const fileName = document.getElementById('exportFileName').value;
+                const editor = document.getElementById('editor');
+                const content = editor.value;
+                
+                let blob, downloadFileName;
+                
+                switch(format) {
+                    case 'md':
+                        blob = new Blob([content], { type: 'text/markdown' });
+                        downloadFileName = `${fileName}.md`;
+                        break;
+                    case 'html':
+                        const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${fileName}</title>
+    <style>
+        body { font-family: 'Microsoft YaHei', sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 20px; }
+        h1, h2 { border-bottom: 1px solid #eee; padding-bottom: 0.3em; }
+        code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+        pre { background: #f4f4f4; padding: 16px; border-radius: 6px; overflow-x: auto; }
+        blockquote { border-left: 4px solid #3498db; padding-left: 1em; color: #666; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+        th { background: #f4f4f4; }
+        img { max-width: 100%; }
+    </style>
+</head>
+<body>
+${marked.parse(content)}
+</body>
+</html>`;
+                        blob = new Blob([html], { type: 'text/html' });
+                        downloadFileName = `${fileName}.html`;
+                        break;
+                    case 'pdf':
+                        this.exportToPDF(fileName);
+                        this.closeModal('exportModal');
+                        return;
+                    case 'txt':
+                        blob = new Blob([content], { type: 'text/plain' });
+                        downloadFileName = `${fileName}.txt`;
+                        break;
+                }
+                
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = downloadFileName;
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                this.closeModal('exportModal');
+                this.showToast(`文档已导出为 ${downloadFileName}`);
+            },
+            
+            exportToPDF(fileName) {
+                const preview = document.getElementById('preview');
+                const opt = {
+                    margin: 10,
+                    filename: `${fileName}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                };
+                
+                html2pdf().set(opt).from(preview).save();
+                this.showToast(`PDF导出中...`);
+            },
+            
+            newDocument() {
+                if (confirm('创建新文档将清空当前内容,是否继续?')) {
+                    const editor = document.getElementById('editor');
+                    editor.value = '';
+                    this.currentFile = null;
+                    this.currentContent = '';
+                    document.getElementById('fileName').textContent = '未命名文档.md';
+                    this.updatePreview();
+                    this.updateStats();
+                    this.showToast('已创建新文档');
+                }
+            },
+            
+            saveDocument() {
+                const editor = document.getElementById('editor');
+                const content = editor.value;
+                const fileName = document.getElementById('fileName').textContent;
+                
+                const blob = new Blob([content], { type: 'text/markdown' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                this.saveToRecent(fileName, content);
+                this.showToast('文档已保存');
+            },
+            
+            openDocument() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.md,.txt';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            const editor = document.getElementById('editor');
+                            editor.value = e.target.result;
+                            this.currentContent = e.target.result;
+                            document.getElementById('fileName').textContent = file.name;
+                            this.updatePreview();
+                            this.updateStats();
+                            this.saveToRecent(file.name, e.target.result);
+                            this.showToast(`已打开 ${file.name}`);
+                        };
+                        reader.readAsText(file);
+                    }
+                };
+                input.click();
+            },
+            
+            showFindReplace() {
+                document.getElementById('findReplaceModal').classList.add('active');
+            },
+            
+            replaceAll() {
+                const findText = document.getElementById('findText').value;
+                const replaceText = document.getElementById('replaceText').value;
+                
+                if (!findText) {
+                    alert('请输入要查找的文本');
+                    return;
+                }
+                
+                const editor = document.getElementById('editor');
+                const regex = new RegExp(findText, 'g');
+                editor.value = editor.value.replace(regex, replaceText);
+                
+                this.updatePreview();
+                this.updateStats();
+                this.closeModal('findReplaceModal');
+                this.showToast('替换完成');
+            },
+            
+            toggleViewMode(mode) {
+                this.viewMode = mode;
+                const editorPane = document.getElementById('editorPane');
+                const previewPane = document.getElementById('previewPane');
+                const resizer = document.getElementById('resizer');
+                
+                switch(mode) {
+                    case 'edit':
+                        editorPane.style.display = 'flex';
+                        previewPane.style.display = 'none';
+                        resizer.style.display = 'none';
+                        break;
+                    case 'preview':
+                        editorPane.style.display = 'none';
+                        previewPane.style.display = 'flex';
+                        resizer.style.display = 'none';
+                        break;
+                    case 'split':
+                        editorPane.style.display = 'flex';
+                        previewPane.style.display = 'flex';
+                        resizer.style.display = 'block';
+                        editorPane.style.flex = '1';
+                        previewPane.style.flex = '1';
+                        break;
+                }
+            },
+            
+            toggleSidebar() {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('collapsed');
+            },
+            
+            toggleTheme() {
+                document.body.classList.toggle('dark-theme');
+                const isDark = document.body.classList.contains('dark-theme');
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                this.showToast(`已切换到${isDark ? '深色' : '浅色'}主题`);
+            },
+            
+            changeTheme(theme) {
+                if (theme === 'dark') {
+                    document.body.classList.add('dark-theme');
+                } else {
+                    document.body.classList.remove('dark-theme');
+                }
+                localStorage.setItem('theme', theme);
+            },
+            
+            changeFontSize(size) {
+                const editor = document.getElementById('editor');
+                editor.style.fontSize = size + 'px';
+                localStorage.setItem('fontSize', size);
+            },
+            
+            showSettings() {
+                document.getElementById('settingsModal').classList.add('active');
+                
+                // 加载当前设置
+                const theme = localStorage.getItem('theme') || 'light';
+                const fontSize = localStorage.getItem('fontSize') || '14';
+                
+                document.getElementById('themeSelect').value = theme;
+                document.getElementById('fontSizeSelect').value = fontSize;
+            },
+            
+            saveSettings() {
+                const autoSaveInterval = parseInt(document.getElementById('autoSaveInterval').value);
+                localStorage.setItem('autoSaveInterval', autoSaveInterval);
+                
+                this.closeModal('settingsModal');
+                this.startAutoSave();
+                this.showToast('设置已保存');
+            },
+            
+            showHelp() {
+                alert('使用帮助\n\n快捷键:\nCtrl+N: 新建文档\nCtrl+O: 打开文档\nCtrl+S: 保存文档\nCtrl+E: 导出文档\nCtrl+B: 加粗\nCtrl+I: 斜体\nCtrl+K: 插入链接\nCtrl+P: 插入图片\nCtrl+F: 查找替换\nCtrl+R: 切换预览模式');
+            },
+            
+            showAbout() {
+                alert('MD文档制作软件 v1.0.0\n\n一款功能强大的Markdown编辑器\n支持实时预览、多格式导出等功能\n\n© 2024 All Rights Reserved');
+            },
+            
+            
+            // 图片上传功能
+            showImageUploadModal() {
+                const modal = document.getElementById('imageUploadModal');
+                modal.classList.add('active');
+                
+                const uploadArea = document.getElementById('imageUploadArea');
+                const fileInput = document.getElementById('imageFileInput');
+                const previewContainer = document.getElementById('imagePreviewContainer');
+                const preview = document.getElementById('imagePreview');
+                const insertBtn = document.getElementById('insertImageBtn');
+                
+                // 重置状态
+                previewContainer.style.display = 'none';
+                insertBtn.disabled = true;
+                document.getElementById('imageAlt').value = '';
+                
+                // 点击上传区域
+                uploadArea.onclick = () => fileInput.click();
+                
+                // 文件选择
+                fileInput.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (file && file.type.startsWith('image/')) {
+                        this.handleImageFile(file);
+                    }
+                };
+                
+                // 拖拽上传
+                uploadArea.ondragover = (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.add('dragover');
+                };
+                
+                uploadArea.ondragleave = () => {
+                    uploadArea.classList.remove('dragover');
+                };
+                
+                uploadArea.ondrop = (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.remove('dragover');
+                    const file = e.dataTransfer.files[0];
+                    if (file && file.type.startsWith('image/')) {
+                        this.handleImageFile(file);
+                    }
+                };
+            },
+            
+            handleImageFile(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const base64 = e.target.result;
+                    const preview = document.getElementById('imagePreview');
+                    const previewContainer = document.getElementById('imagePreviewContainer');
+                    const insertBtn = document.getElementById('insertImageBtn');
+                    
+                    preview.src = base64;
+                    previewContainer.style.display = 'block';
+                    insertBtn.disabled = false;
+                    
+                    // 保存base64数据
+                    this.currentImageBase64 = base64;
+                    
+                    // 自动填充alt文本
+                    document.getElementById('imageAlt').value = file.name.replace(/\.[^/.]+$/, '');
+                };
+                reader.readAsDataURL(file);
+            },
+            
+            insertUploadedImage() {
+                const alt = document.getElementById('imageAlt').value || '图片';
+                const base64 = this.currentImageBase64;
+                
+                if (!base64) {
+                    alert('请先选择图片');
+                    return;
+                }
+                
+                const editor = document.getElementById('editor');
+                const start = editor.selectionStart;
+                const imageMarkdown = `![${alt}](${base64})\n`;
+                
+                editor.value = editor.value.substring(0, start) + imageMarkdown + editor.value.substring(start);
+                editor.focus();
+                editor.selectionStart = editor.selectionEnd = start + imageMarkdown.length;
+                
+                this.closeModal('imageUploadModal');
+                this.updatePreview();
+                this.updateStats();
+                this.showToast('图片已插入');
+            },
+            
+            // 公式编辑功能
+            showFormulaModal() {
+                const modal = document.getElementById('formulaModal');
+                modal.classList.add('active');
+                
+                const input = document.getElementById('formulaInput');
+                const preview = document.getElementById('formulaPreview');
+                
+                // 实时预览
+                input.oninput = () => {
+                    this.previewFormula();
+                };
+                
+                // 清空内容
+                input.value = '';
+                preview.innerHTML = '公式预览将在此显示';
+            },
+            
+            previewFormula() {
+                const input = document.getElementById('formulaInput').value;
+                const preview = document.getElementById('formulaPreview');
+                const type = document.getElementById('formulaType').value;
+                
+                if (!input.trim()) {
+                    preview.innerHTML = '公式预览将在此显示';
+                    return;
+                }
+                
+                try {
+                    if (type === 'inline') {
+                        preview.innerHTML = '';
+                        katex.render(input, preview, {
+                            throwOnError: false,
+                            displayMode: false
+                        });
+                    } else {
+                        preview.innerHTML = '';
+                        katex.render(input, preview, {
+                            throwOnError: false,
+                            displayMode: true
+                        });
+                    }
+                } catch (e) {
+                    preview.innerHTML = `<span style="color: red;">公式错误: ${e.message}</span>`;
+                }
+            },
+            
+            insertFormulaExample(formula) {
+                document.getElementById('formulaInput').value = formula;
+                this.previewFormula();
+            },
+            
+            insertFormula() {
+                const formula = document.getElementById('formulaInput').value;
+                const type = document.getElementById('formulaType').value;
+                
+                if (!formula.trim()) {
+                    alert('请输入公式');
+                    return;
+                }
+                
+                const editor = document.getElementById('editor');
+                const start = editor.selectionStart;
+                let formulaMarkdown;
+                
+                if (type === 'inline') {
+                    formulaMarkdown = `$${formula}$`;
+                } else {
+                    formulaMarkdown = `\n$$\n${formula}\n$$\n`;
+                }
+                
+                editor.value = editor.value.substring(0, start) + formulaMarkdown + editor.value.substring(start);
+                editor.focus();
+                editor.selectionStart = editor.selectionEnd = start + formulaMarkdown.length;
+                
+                this.closeModal('formulaModal');
+                this.updatePreview();
+                this.updateStats();
+                this.showToast('公式已插入');
+            },
+            
+            // Mermaid图表功能
+            showMermaidModal() {
+                const modal = document.getElementById('mermaidModal');
+                modal.classList.add('active');
+                
+                const input = document.getElementById('mermaidInput');
+                const preview = document.getElementById('mermaidPreview');
+                
+                // 实时预览
+                input.oninput = () => {
+                    this.previewMermaid();
+                };
+                
+                // 清空内容
+                input.value = '';
+                preview.innerHTML = '图表预览将在此显示';
+            },
+            
+            async previewMermaid() {
+                const input = document.getElementById('mermaidInput').value;
+                const preview = document.getElementById('mermaidPreview');
+                
+                if (!input.trim()) {
+                    preview.innerHTML = '图表预览将在此显示';
+                    return;
+                }
+                
+                try {
+                    const id = 'mermaid-preview-' + Date.now();
+                    const { svg } = await mermaid.render(id, input);
+                    preview.innerHTML = svg;
+                } catch (e) {
+                    preview.innerHTML = `<pre style="color: red; text-align: left;">Mermaid语法错误:\n${e.message}</pre>`;
+                }
+            },
+            
+            loadMermaidExample(type) {
+                let code = '';
+                switch(type) {
+                    case 'flowchart':
+                        code = `graph TD
+    A[开始] --> B{判断条件}
+    B -->|是| C[执行操作1]
+    B -->|否| D[执行操作2]
+    C --> E[结束]
+    D --> E`;
+                        break;
+                    case 'sequence':
+                        code = `sequenceDiagram
+    participant A as 用户
+    participant B as 系统
+    A->>B: 发送请求
+    B->>B: 处理请求
+    B-->>A: 返回结果`;
+                        break;
+                    case 'gantt':
+                        code = `gantt
+    title 项目进度表
+    dateFormat  YYYY-MM-DD
+    section 阶段1
+    任务1           :a1, 2024-01-01, 30d
+    任务2           :after a1, 20d
+    section 阶段2
+    任务3           :2024-02-01, 25d`;
+                        break;
+                    case 'pie':
+                        code = `pie title 数据分布
+    "类别A" : 45
+    "类别B" : 30
+    "类别C" : 15
+    "类别D" : 10`;
+                        break;
+                    case 'class':
+                        code = `classDiagram
+    class Animal {
+        +String name
+        +int age
+        +eat()
+        +sleep()
+    }
+    class Dog {
+        +bark()
+    }
+    Animal <|-- Dog`;
+                        break;
+                }
+                
+                document.getElementById('mermaidInput').value = code;
+                this.previewMermaid();
+            },
+            
+            insertMermaid() {
+                const code = document.getElementById('mermaidInput').value;
+                
+                if (!code.trim()) {
+                    alert('请输入Mermaid代码');
+                    return;
+                }
+                
+                const editor = document.getElementById('editor');
+                const start = editor.selectionStart;
+                const mermaidMarkdown = `\n\`\`\`mermaid\n${code}\n\`\`\`\n`;
+                
+                editor.value = editor.value.substring(0, start) + mermaidMarkdown + editor.value.substring(start);
+                editor.focus();
+                editor.selectionStart = editor.selectionEnd = start + mermaidMarkdown.length;
+                
+                this.closeModal('mermaidModal');
+                this.updatePreview();
+                this.updateStats();
+                this.showToast('图表已插入');
+            },
+            
+            closeModal(modalId) {
+                document.getElementById(modalId).classList.remove('active');
+            },
+            
+            showToast(message) {
+                const toast = document.getElementById('toast');
+                toast.textContent = message;
+                toast.classList.add('show');
+                
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            },
+            
+            saveToRecent(fileName, content) {
+                let recent = JSON.parse(localStorage.getItem('recentFiles') || '[]');
+                
+                const fileData = {
+                    name: fileName,
+                    content: content,
+                    time: new Date().toLocaleString('zh-CN')
+                };
+                
+                // 移除同名文件
+                recent = recent.filter(f => f.name !== fileName);
+                
+                // 添加到开头
+                recent.unshift(fileData);
+                
+                // 只保留最近30个
+                recent = recent.slice(0, 30);
+                
+                localStorage.setItem('recentFiles', JSON.stringify(recent));
+                this.loadRecentFiles();
+            },
+            
+            loadRecentFiles() {
+                const recent = JSON.parse(localStorage.getItem('recentFiles') || '[]');
+                const container = document.getElementById('recentFiles');
+                
+                if (recent.length === 0) {
+                    container.innerHTML = '<div style="padding: 8px; color: rgba(255,255,255,0.5); font-size: 12px;">暂无最近文档</div>';
+                    return;
+                }
+                
+                container.innerHTML = recent.slice(0, 10).map(file => `
+                    <div class="file-item" onclick="app.loadRecentFile('${file.name}')">
+                        <span class="file-icon">📄</span>
+                        <div style="flex: 1; min-width: 0;">
+                            <div style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                ${file.name}
+                            </div>
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.6);">
+                                ${file.time}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            },
+            
+            loadRecentFile(fileName) {
+                const recent = JSON.parse(localStorage.getItem('recentFiles') || '[]');
+                const file = recent.find(f => f.name === fileName);
+                
+                if (file) {
+                    const editor = document.getElementById('editor');
+                    editor.value = file.content;
+                    this.currentContent = file.content;
+                    document.getElementById('fileName').textContent = file.name;
+                    this.updatePreview();
+                    this.updateStats();
+                    this.showToast(`已打开 ${file.name}`);
+                }
+            },
+            
+            startAutoSave() {
+                if (this.autoSaveInterval) {
+                    clearInterval(this.autoSaveInterval);
+                }
+                
+                const interval = parseInt(localStorage.getItem('autoSaveInterval') || '30') * 1000;
+                
+                this.autoSaveInterval = setInterval(() => {
+                    const editor = document.getElementById('editor');
+                    if (editor.value !== this.currentContent) {
+                        const fileName = document.getElementById('fileName').textContent;
+                        this.saveToRecent(fileName, editor.value);
+                        this.currentContent = editor.value;
+                        console.log('自动保存完成');
+                    }
+                }, interval);
+            }
+        };
+        
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+            
+            // 加载保存的主题
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-theme');
+            }
+            
+            // 加载保存的字体大小
+            const savedFontSize = localStorage.getItem('fontSize');
+            if (savedFontSize) {
+                document.getElementById('editor').style.fontSize = savedFontSize + 'px';
+            }
+        });
+        
+        // 防止意外关闭
+        window.addEventListener('beforeunload', (e) => {
+            const editor = document.getElementById('editor');
+            if (editor.value !== app.currentContent && editor.value.trim() !== '') {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    </script>
+</body>
+</html>
